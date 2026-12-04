@@ -151,7 +151,7 @@ export function createPipePool(count: number, textures: ProceduralTextureSet): P
     map: textures.softGlow,
     color: 0xffd54f,
     transparent: true,
-    opacity: 0.65,
+    opacity: 0.34,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
@@ -186,8 +186,8 @@ export function createPipePool(count: number, textures: ProceduralTextureSet): P
     const core = new THREE.MeshPhysicalMaterial({
       color: pal.core,
       emissive: new THREE.Color(pal.emissive),
-      emissiveIntensity: 1.55,
-      roughness: 0.12,
+      emissiveIntensity: 1.05,
+      roughness: 0.14,
       metalness: 0.35,
       clearcoat: 1.0,
       clearcoatRoughness: 0.08,
@@ -195,7 +195,7 @@ export function createPipePool(count: number, textures: ProceduralTextureSet): P
     const ring = new THREE.MeshStandardMaterial({
       color: pal.ring,
       emissive: new THREE.Color(pal.emissive),
-      emissiveIntensity: 1.3,
+      emissiveIntensity: 0.92,
       roughness: 0.2,
       metalness: 0.5,
     });
@@ -203,7 +203,7 @@ export function createPipePool(count: number, textures: ProceduralTextureSet): P
       map: textures.softGlow,
       color: pal.glow,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.36,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -359,7 +359,7 @@ export function createPipePool(count: number, textures: ProceduralTextureSet): P
     const ringTorus = new THREE.Mesh(ringTorusGeo, goldRingMat);
     const ringGem = new THREE.Mesh(ringGemGeo, goldRingMat);
     const ringGlow = new THREE.Sprite(goldRingGlowMat);
-    ringGlow.scale.set(2.25, 2.25, 1);
+    ringGlow.scale.set(1.55, 1.55, 1);
     ringGroup.add(ringGlow, ringTorus, ringGem);
     pairGroup.add(ringGroup);
 
@@ -370,7 +370,7 @@ export function createPipePool(count: number, textures: ProceduralTextureSet): P
     const orbRing2 = new THREE.Mesh(orbRingGeo, powerupMats.slowmo.ring);
     orbRing2.scale.setScalar(0.78);
     const orbGlow = new THREE.Sprite(powerupMats.slowmo.glow);
-    orbGlow.scale.set(1.95, 1.95, 1);
+    orbGlow.scale.set(1.38, 1.38, 1);
     orbGroup.add(orbGlow, orbCore, orbRing, orbRing2);
     orbGroup.visible = false;
     pairGroup.add(orbGroup);
@@ -450,7 +450,7 @@ export function createPipePool(count: number, textures: ProceduralTextureSet): P
           passRing.position.set(0, pipe.gapY, 0);
           const expand = 1 + (1 - passFlash) * 1.15;
           passRing.scale.set(1, expand, expand);
-          passRingMat.opacity = passFlash * 0.72;
+          passRingMat.opacity = passFlash * 0.5;
         } else if (passRing.visible) {
           passRing.visible = false;
         }
@@ -465,7 +465,7 @@ export function createPipePool(count: number, textures: ProceduralTextureSet): P
           ringTorus.rotation.y = pipe.ring.spin;
           ringGem.rotation.y = -pipe.ring.spin * 1.4;
           ringGem.rotation.x = elapsed * 1.8;
-          const glowPulse = 2.15 + Math.sin(elapsed * 5.2 + pipe.id) * 0.28;
+          const glowPulse = 1.5 + Math.sin(elapsed * 5.2 + pipe.id) * 0.16;
           ringGlow.scale.set(glowPulse, glowPulse, 1);
         }
 
@@ -488,7 +488,7 @@ export function createPipePool(count: number, textures: ProceduralTextureSet): P
           orbRing.rotation.y = elapsed * 1.9;
           orbRing2.rotation.y = -elapsed * 3.1;
           orbRing2.rotation.z = elapsed * 2.2;
-          const orbPulse = 1.85 + Math.sin(elapsed * 6.5 + pipe.id) * 0.25;
+          const orbPulse = 1.36 + Math.sin(elapsed * 6.5 + pipe.id) * 0.14;
           orbGlow.scale.set(orbPulse, orbPulse, 1);
         }
       },

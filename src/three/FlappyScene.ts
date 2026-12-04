@@ -3,7 +3,9 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { CopyShader } from 'three/addons/shaders/CopyShader.js';
 import { ProceduralAudio } from '../game/audio';
 import {
   WORLD,
@@ -168,28 +170,35 @@ export function mountFlappyScene(
   const particles = createParticleSystem(scene);
 
   // Selective Cinematic Bloom Post-Processing (hardware WebGL only, clean fallback)
+  // Order: RenderPass -> OutputPass (ACESFilmic + sRGB in [0..1], prevents HDR Sky blowout) -> UnrealBloomPass -> CopyShader blit (no double tone-mapping)
   let composer: EffectComposer | null = null;
   let renderPass: RenderPass | null = null;
-  let bloomPass: UnrealBloomPass | null = null;
   let outputPass: OutputPass | null = null;
+  let bloomPass: UnrealBloomPass | null = null;
+  let presentPass: ShaderPass | null = null;
 
   if (!isSoftwareGl) {
     try {
       composer = new EffectComposer(renderer);
       renderPass = new RenderPass(scene, camera);
-      bloomPass = new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.34, 0.45, 0.88);
       outputPass = new OutputPass();
+      bloomPass = new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.14, 0.22, 0.93);
+      presentPass = new ShaderPass(CopyShader);
       composer.addPass(renderPass);
-      composer.addPass(bloomPass);
       composer.addPass(outputPass);
+      composer.addPass(bloomPass);
+      composer.addPass(presentPass);
     } catch {
       composer?.dispose();
-      bloomPass?.dispose();
+      renderPass?.dispose();
       outputPass?.dispose();
+      bloomPass?.dispose();
+      presentPass?.dispose();
       composer = null;
       renderPass = null;
-      bloomPass = null;
       outputPass = null;
+      bloomPass = null;
+      presentPass = null;
     }
   }
 
@@ -662,11 +671,11 @@ export function mountFlappyScene(
     const stepDt = paused ? 0 : dt;
     const stepScroll = paused ? 0 : scrollDelta;
 
-    // Smooth environment & bloom reaction to Fever Mode
+    // Smooth environment & bloom reaction to Fever Mode (capped at 0.22 to prevent washout)
     feverVisualIntensity = damp(feverVisualIntensity, b.feverActive ? 1 : 0, 5.5, dt);
     envRig.setFeverMood?.(feverVisualIntensity);
     if (bloomPass) {
-      bloomPass.strength = 0.34 + feverVisualIntensity * 0.14 + (isDashing ? 0.06 : 0);
+      bloomPass.strength = Math.min(0.22, 0.14 + feverVisualIntensity * 0.06 + (isDashing ? 0.02 : 0));
     }
 
     const speedIntensity =
@@ -700,12 +709,14 @@ export function mountFlappyScene(
         } catch {
           composer.dispose();
           renderPass?.dispose();
-          bloomPass?.dispose();
           outputPass?.dispose();
+          bloomPass?.dispose();
+          presentPass?.dispose();
           composer = null;
           renderPass = null;
-          bloomPass = null;
           outputPass = null;
+          bloomPass = null;
+          presentPass = null;
           renderer.render(scene, camera);
         }
       } else {
@@ -930,8 +941,9 @@ export function mountFlappyScene(
     renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
     composer?.dispose();
     renderPass?.dispose();
-    bloomPass?.dispose();
     outputPass?.dispose();
+    bloomPass?.dispose();
+    presentPass?.dispose();
     renderPass = null;
     birdRig.dispose();
     pipePool.dispose();

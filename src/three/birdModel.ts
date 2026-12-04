@@ -324,15 +324,15 @@ export function createBirdRig(textures: ProceduralTextureSet): BirdRig {
   const haloRingMat = new THREE.MeshStandardMaterial({
     color: 0xffe066,
     emissive: new THREE.Color(0xffb82e),
-    emissiveIntensity: 1.9,
-    roughness: 0.12,
+    emissiveIntensity: 1.15,
+    roughness: 0.14,
     metalness: 0.35,
   });
   const haloGlowMat = new THREE.SpriteMaterial({
     map: textures.softGlow,
     color: 0xffd147,
     transparent: true,
-    opacity: 0.55,
+    opacity: 0.3,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
@@ -346,7 +346,7 @@ export function createBirdRig(textures: ProceduralTextureSet): BirdRig {
   haloCrownGroup.position.set(0.42, 0.68, 0);
   const haloMesh = new THREE.Mesh(haloTorusGeo, haloRingMat);
   const haloGlowSprite = new THREE.Sprite(haloGlowMat);
-  haloGlowSprite.scale.set(0.95, 0.42, 1);
+  haloGlowSprite.scale.set(0.76, 0.34, 1);
   haloCrownGroup.add(haloMesh, haloGlowSprite);
   haloCrownGroup.visible = false;
   bodyPivot.add(haloCrownGroup);
@@ -517,11 +517,11 @@ export function createBirdRig(textures: ProceduralTextureSet): BirdRig {
   const shieldMat = new THREE.MeshStandardMaterial({
     color: 0x38bdf8,
     emissive: new THREE.Color(0x0ea5e9),
-    emissiveIntensity: 0.72,
+    emissiveIntensity: 0.52,
     roughness: 0.15,
     metalness: 0.2,
     transparent: true,
-    opacity: 0.24,
+    opacity: 0.18,
     depthWrite: false,
   });
   const shieldRingGeo = new THREE.TorusGeometry(0.98, 0.032, 8, 32);
@@ -529,7 +529,7 @@ export function createBirdRig(textures: ProceduralTextureSet): BirdRig {
   const shieldRingMat = new THREE.MeshBasicMaterial({
     color: 0x7dd3fc,
     transparent: true,
-    opacity: 0.68,
+    opacity: 0.5,
     depthWrite: false,
   });
   materials.push(shieldMat, shieldRingMat);
@@ -546,9 +546,9 @@ export function createBirdRig(textures: ProceduralTextureSet): BirdRig {
   const feverGroup = new THREE.Group();
   const feverHaloMat = new THREE.SpriteMaterial({
     map: textures.softGlow,
-    color: 0xffd147,
+    color: 0xffc83d,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.34,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
@@ -556,28 +556,28 @@ export function createBirdRig(textures: ProceduralTextureSet): BirdRig {
   const feverRingMat = new THREE.MeshStandardMaterial({
     color: 0xffe484,
     emissive: new THREE.Color(0xffaa1c),
-    emissiveIntensity: 1.9,
-    roughness: 0.12,
-    metalness: 0.3,
-    transparent: true,
-    opacity: 0.85,
-    depthWrite: false,
-  });
-  const feverRing2Mat = new THREE.MeshStandardMaterial({
-    color: 0xffb347,
-    emissive: new THREE.Color(0xff6b1a),
-    emissiveIntensity: 1.75,
+    emissiveIntensity: 1.25,
     roughness: 0.14,
     metalness: 0.3,
     transparent: true,
     opacity: 0.72,
     depthWrite: false,
   });
+  const feverRing2Mat = new THREE.MeshStandardMaterial({
+    color: 0xffb347,
+    emissive: new THREE.Color(0xff6b1a),
+    emissiveIntensity: 1.15,
+    roughness: 0.16,
+    metalness: 0.3,
+    transparent: true,
+    opacity: 0.62,
+    depthWrite: false,
+  });
   geometries.push(feverRingGeo);
   materials.push(feverHaloMat, feverRingMat, feverRing2Mat);
 
   const feverHaloSprite = new THREE.Sprite(feverHaloMat);
-  feverHaloSprite.scale.set(2.9, 2.9, 1);
+  feverHaloSprite.scale.set(2.05, 2.05, 1);
   const feverRingA = new THREE.Mesh(feverRingGeo, feverRingMat);
   const feverRingB = new THREE.Mesh(feverRingGeo, feverRing2Mat);
   feverRingB.scale.setScalar(0.84);
@@ -597,18 +597,18 @@ export function createBirdRig(textures: ProceduralTextureSet): BirdRig {
   const machConeMat = new THREE.MeshStandardMaterial({
     color: 0x7dd3fc,
     emissive: new THREE.Color(0x38bdf8),
-    emissiveIntensity: 1.65,
-    roughness: 0.1,
+    emissiveIntensity: 1.15,
+    roughness: 0.12,
     metalness: 0.15,
     transparent: true,
-    opacity: 0.32,
+    opacity: 0.22,
     side: THREE.DoubleSide,
     depthWrite: false,
   });
   const machRingMat = new THREE.MeshBasicMaterial({
     color: 0xe0f2fe,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.48,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
@@ -756,15 +756,15 @@ export function createBirdRig(textures: ProceduralTextureSet): BirdRig {
     if (activeCrownStyle === 'halo') {
       haloCrownGroup.position.y = 0.68 + Math.sin(elapsed * 3.4) * 0.035;
       haloMesh.rotation.y = elapsed * 1.4;
-      haloRingMat.emissiveIntensity = 1.65 + Math.sin(elapsed * 5.2) * 0.35;
+      haloRingMat.emissiveIntensity = 1.05 + Math.sin(elapsed * 5.2) * 0.2;
     } else if (activeCrownStyle === 'cyber') {
-      cyberFinMat.emissiveIntensity = 1.55 + Math.sin(elapsed * 8.0) * 0.35;
+      cyberFinMat.emissiveIntensity = 1.15 + Math.sin(elapsed * 8.0) * 0.22;
     } else if (activeCrownStyle === 'dragon') {
-      dragonCoreMat.emissiveIntensity = 1.5 + Math.sin(elapsed * 6.5) * 0.4;
+      dragonCoreMat.emissiveIntensity = 1.1 + Math.sin(elapsed * 6.5) * 0.24;
     }
 
     if (hasEyeGlow) {
-      corneaMat.emissiveIntensity = 1.3 + Math.sin(elapsed * 4.8) * 0.25;
+      corneaMat.emissiveIntensity = 1.05 + Math.sin(elapsed * 4.8) * 0.18;
     }
 
     // Protective shield aura
@@ -778,9 +778,9 @@ export function createBirdRig(textures: ProceduralTextureSet): BirdRig {
     // Mode Fièvre incandescent golden aura
     feverGroup.visible = bird.feverActive;
     if (bird.feverActive) {
-      const pulse = 1 + Math.sin(elapsed * 11) * 0.09;
-      feverHaloSprite.scale.set(2.9 * pulse, 2.9 * pulse, 1);
-      feverHaloMat.opacity = 0.58 + Math.sin(elapsed * 13) * 0.16;
+      const pulse = 1 + Math.sin(elapsed * 11) * 0.07;
+      feverHaloSprite.scale.set(2.05 * pulse, 2.05 * pulse, 1);
+      feverHaloMat.opacity = 0.28 + Math.sin(elapsed * 13) * 0.07;
       feverRingA.rotation.y = elapsed * 4.4;
       feverRingA.rotation.x = Math.sin(elapsed * 2.8) * 0.65;
       feverRingA.scale.setScalar(pulse);
@@ -798,7 +798,7 @@ export function createBirdRig(textures: ProceduralTextureSet): BirdRig {
       machRingMat.color.setHex(ringColor);
       const wave = (elapsed * 9) % 1;
       machCone.rotation.x = elapsed * 6;
-      machConeMat.opacity = 0.26 + Math.sin(elapsed * 24) * 0.08;
+      machConeMat.opacity = 0.18 + Math.sin(elapsed * 24) * 0.05;
       machRing1.position.x = -0.25 - wave * 0.75;
       machRing1.scale.setScalar(0.85 + wave * 0.55);
       const wave2 = (wave + 0.5) % 1;
