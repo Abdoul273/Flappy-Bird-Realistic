@@ -3,22 +3,32 @@ import { GameHud } from './components/GameHud';
 import { ShopDrawer, type ShopTab } from './components/ShopDrawer';
 import {
   applyRunCompletion,
+  buyOrEquipAtmosphere,
   buyOrEquipPipeTheme,
   buyOrEquipSkin,
   buyOrEquipTrail,
   buyUpgrade,
+  claimDailyMission,
   claimDailyReward,
   claimMission,
+  getAtmosphereDef,
+  getGameModeDef,
   getPipeThemeDef,
   getSkinDef,
   getTrailFxDef,
   loadProfile,
+  openMysteryChest,
   saveProfile,
+  setSelectedMode,
+  toggleUseHeadstart,
+  type MysteryChestResult,
+  type RunConsumedItems,
 } from './game/shop';
 import type {
   AtmospherePreset,
   BirdSkinId,
   CameraMode,
+  GameMode,
   HudSnapshot,
   PipeThemeId,
   PlayerProfile,
@@ -30,6 +40,7 @@ import { mountFlappyScene, type FlappyController } from './three/FlappyScene';
 
 const INITIAL_HUD: HudSnapshot = {
   phase: 'title',
+  mode: 'classic',
   score: 0,
   bestScore: 0,
   runCoins: 0,
@@ -42,6 +53,23 @@ const INITIAL_HUD: HudSnapshot = {
   cameraMode: 'cinematic',
   muted: false,
   awaitingFirstFlap: false,
+  feverGauge: 0,
+  feverActive: false,
+  feverTimer: 0,
+  dashReadyRatio: 1,
+  dashActive: false,
+  activePowerUps: {
+    slowmo: 0,
+    magnet_burst: 0,
+    double_coins: 0,
+    mini_bird: 0,
+  },
+  headstartActive: false,
+  reviveTimeLeft: 0,
+  revivesAvailable: 0,
+  nearMisses: 0,
+  comboMultiplier: 1,
+  floatingEvents: [],
   summary: null,
 };
 
@@ -55,11 +83,15 @@ export default function App() {
 
   const [hud, setHud] = useState<HudSnapshot>(() => ({
     ...INITIAL_HUD,
-    bestScore: profile.bestScore,
+    mode: profile.selectedMode,
+    atmosphere: profile.equippedAtmosphere,
+    bestScore: profile.bestScoreByMode[profile.selectedMode] ?? profile.bestScore,
+    revivesAvailable: profile.revives,
   }));
   const [shopOpen, setShopOpen] = useState(false);
   const [shopTab, setShopTab] = useState<ShopTab>('birds');
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
+  const [lastChestReward, setLastChestReward] = useState<MysteryChestResult | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
 
   const shopOpenRef = useRef(shopOpen);
@@ -69,7 +101,7 @@ export default function App() {
   const showToast = useCallback((msg: string) => {
     setFeedbackToast(msg);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setFeedbackToast(null), 3200);
+    toastTimerRef.current = window.setTimeout(() => setFeedbackToast(null), 3400);
   }, []);
 
   const commitProfile = useCallback((next: PlayerProfile) => {
@@ -79,12 +111,43 @@ export default function App() {
     controllerRef.current?.syncProfileAppearance(next);
   }, []);
 
-  const handleRunComplete = useCallback(
-    (summary: RunSummary, shieldConsumed: boolean) => {
-      const updated = applyRunCompletion(profileRef.current, summary, shieldConsumed);
-      commitProfile(updated);
+  const handleSetAtmosphere = useCallback(
+    (preset: AtmospherePreset) => {
+      if (profileRef.current.ownedAtmospheres.includes(preset)) {
+        const res = buyOrEquipAtmosphere(profileRef.current, preset);
+        if (res.ok) {
+          commitProfile(res.profile);
+          return;
+        }
+      }
+      controllerRef.current?.setAtmosphere(preset);
     },
     [commitProfile]
+  );
+
+  const handleCycleAtmosphere = useCallback(() => {
+    const pool = profileRef.current.ownedAtmospheres;
+    if (pool.length === 0) {
+      controllerRef.current?.cycleAtmosphere();
+      return;
+    }
+    const idx = pool.indexOf(profileRef.current.equippedAtmosphere);
+    const next = pool[(idx + 1) % pool.length];
+    handleSetAtmosphere(next);
+  }, [handleSetAtmosphere]);
+
+  const handleRunComplete = useCallback(
+    (summary: RunSummary, consumed: RunConsumedItems) => {
+      const updated = applyRunCompletion(profileRef.current, summary, consumed);
+      commitProfile(updated);
+      if (summary.leveledUp) {
+        controllerRef.current?.playShopSound('levelup');
+        showToast(
+          `Niveau ${summary.levelAfter} atteint ! Bonus +${summary.levelUpBonusCoins} Plumes d’Or.`
+        );
+      }
+    },
+    [commitProfile, showToast]
   );
 
   useEffect(() => {
@@ -121,7 +184,9 @@ export default function App() {
 
       if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
         e.preventDefault();
-        if (phase === 'title' || phase === 'gameover') {
+        if (phase === 'revive_prompt') {
+          activeCtrl.acceptRevive();
+        } else if (phase === 'title' || phase === 'gameover') {
           activeCtrl.start(profileRef.current);
         } else if (phase === 'playing') {
           activeCtrl.flap();
@@ -130,9 +195,25 @@ export default function App() {
       }
 
       if (e.code === 'Enter') {
-        if (phase === 'title' || phase === 'gameover') {
+        if (phase === 'revive_prompt') {
+          e.preventDefault();
+          activeCtrl.acceptRevive();
+        } else if (phase === 'title' || phase === 'gameover') {
           e.preventDefault();
           activeCtrl.start(profileRef.current);
+        }
+        return;
+      }
+
+      if (
+        e.code === 'ShiftLeft' ||
+        e.code === 'ShiftRight' ||
+        e.code === 'KeyD' ||
+        e.code === 'KeyE'
+      ) {
+        if (phase === 'playing') {
+          e.preventDefault();
+          activeCtrl.dash();
         }
         return;
       }
@@ -147,7 +228,20 @@ export default function App() {
         return;
       }
 
-      if (e.code === 'Escape' || e.code === 'KeyP') {
+      if (e.code === 'Escape') {
+        if (phase === 'revive_prompt') {
+          e.preventDefault();
+          activeCtrl.declineRevive();
+          return;
+        }
+        if (phase === 'playing' || phase === 'paused') {
+          e.preventDefault();
+          activeCtrl.togglePause();
+        }
+        return;
+      }
+
+      if (e.code === 'KeyP') {
         if (phase === 'playing' || phase === 'paused') {
           e.preventDefault();
           activeCtrl.togglePause();
@@ -164,12 +258,12 @@ export default function App() {
       }
 
       if (e.code === 'KeyC') {
-        activeCtrl.toggleCameraMode();
+        activeCtrl.cycleCameraMode();
         return;
       }
 
       if (e.code === 'KeyT') {
-        activeCtrl.cycleAtmosphere();
+        handleCycleAtmosphere();
         return;
       }
 
@@ -190,22 +284,46 @@ export default function App() {
       }
     };
 
+    const onContextMenu = (e: MouseEvent) => {
+      if (shopOpenRef.current) return;
+      const activeCtrl = controllerRef.current;
+      if (!activeCtrl) return;
+      if (activeCtrl.getPhase() === 'playing') {
+        e.preventDefault();
+        activeCtrl.dash();
+      }
+    };
+
     window.addEventListener('keydown', onKeyDown);
     container.addEventListener('pointerdown', onPointerDown);
+    container.addEventListener('contextmenu', onContextMenu);
 
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       container.removeEventListener('pointerdown', onPointerDown);
+      container.removeEventListener('contextmenu', onContextMenu);
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
       ctrl?.dispose();
       controllerRef.current = null;
     };
-  }, [handleRunComplete]);
+  }, [handleCycleAtmosphere, handleRunComplete]);
 
   const handleStart = useCallback(() => {
     setShopOpen(false);
     controllerRef.current?.setShopPreviewMode(false);
     controllerRef.current?.start(profileRef.current);
+  }, []);
+
+  const handleDash = useCallback(() => {
+    controllerRef.current?.dash();
+  }, []);
+
+  const handleAcceptRevive = useCallback(() => {
+    controllerRef.current?.acceptRevive();
+  }, []);
+
+  const handleDeclineRevive = useCallback(() => {
+    controllerRef.current?.declineRevive();
   }, []);
 
   const handleOpenShop = useCallback((tab: ShopTab) => {
@@ -218,6 +336,28 @@ export default function App() {
     setShopOpen(false);
     controllerRef.current?.setShopPreviewMode(false);
   }, []);
+
+  const handleSelectMode = useCallback(
+    (mode: GameMode) => {
+      const next = setSelectedMode(profileRef.current, mode);
+      commitProfile(next);
+      controllerRef.current?.playShopSound('equip');
+      const modeDef = getGameModeDef(mode);
+      showToast(`Mode ${modeDef.name} sélectionné (${modeDef.coinMultLabel}).`);
+    },
+    [commitProfile, showToast]
+  );
+
+  const handleToggleHeadstart = useCallback(() => {
+    const next = toggleUseHeadstart(profileRef.current);
+    commitProfile(next);
+    controllerRef.current?.playShopSound('equip');
+    showToast(
+      next.useHeadstart
+        ? 'Départ Fusée armé pour le prochain vol.'
+        : 'Départ Fusée mis en veille.'
+    );
+  }, [commitProfile, showToast]);
 
   const handleBuyOrEquipSkin = useCallback(
     (id: BirdSkinId) => {
@@ -270,6 +410,23 @@ export default function App() {
     [commitProfile, showToast]
   );
 
+  const handleBuyOrEquipAtmosphere = useCallback(
+    (id: AtmospherePreset) => {
+      const res = buyOrEquipAtmosphere(profileRef.current, id);
+      if (!res.ok) return;
+      commitProfile(res.profile);
+      const world = getAtmosphereDef(id);
+      if (res.bought) {
+        controllerRef.current?.playShopSound('purchase');
+        showToast(`Monde ${world.name} débloqué et appliqué.`);
+      } else {
+        controllerRef.current?.playShopSound('equip');
+        showToast(`Monde ${world.name} activé.`);
+      }
+    },
+    [commitProfile, showToast]
+  );
+
   const handleBuyUpgrade = useCallback(
     (id: UpgradeId) => {
       const res = buyUpgrade(profileRef.current, id);
@@ -277,21 +434,50 @@ export default function App() {
       commitProfile(res.profile);
       controllerRef.current?.playShopSound('purchase');
       if (id === 'shield') {
-        showToast(`Bouclier Aérien ajouté au stock (${res.profile.shields} prêt).`);
+        showToast(`Bouclier Aérien ajouté au stock (${res.profile.shields} prêt${res.profile.shields > 1 ? 's' : ''}).`);
+      } else if (id === 'headstart') {
+        showToast(`Départ Fusée ajouté (${res.profile.headstarts} en réserve, activé).`);
+      } else if (id === 'revive') {
+        showToast(`Plume de Phénix ajoutée (${res.profile.revives} en réserve).`);
       } else {
-        showToast('Amélioration de vol installée.');
+        showToast('Amélioration permanente de vol installée.');
       }
     },
     [commitProfile, showToast]
   );
+
+  const handleOpenMysteryChest = useCallback(() => {
+    const res = openMysteryChest(profileRef.current);
+    if (!res.ok) {
+      showToast(res.rewardSubtitle || 'Plumes d’Or insuffisantes.');
+      return;
+    }
+    commitProfile(res.profile);
+    setLastChestReward(res);
+    controllerRef.current?.playShopSound('chest');
+    showToast(`Coffre Mystère : ${res.rewardTitle} !`);
+  }, [commitProfile, showToast]);
 
   const handleClaimDaily = useCallback(() => {
     const res = claimDailyReward(profileRef.current);
     if (!res.ok) return;
     commitProfile(res.profile);
     controllerRef.current?.playShopSound('purchase');
-    showToast(`Coffre quotidien ouvert : +${res.reward} Plumes d’Or.`);
+    showToast(
+      `Série Jour ${res.streakDay} validée : +${res.reward} Plumes d’Or${res.bonusShield ? ' + 1 Bouclier offert' : ''}.`
+    );
   }, [commitProfile, showToast]);
+
+  const handleClaimDailyMission = useCallback(
+    (missionId: string) => {
+      const res = claimDailyMission(profileRef.current, missionId);
+      if (!res.ok) return;
+      commitProfile(res.profile);
+      controllerRef.current?.playShopSound('purchase');
+      showToast(`Défi du jour validé : +${res.reward} Plumes d’Or.`);
+    },
+    [commitProfile, showToast]
+  );
 
   const handleClaimMission = useCallback(
     (missionId: string) => {
@@ -305,21 +491,22 @@ export default function App() {
   );
 
   const handleTogglePause = useCallback(() => controllerRef.current?.togglePause(), []);
+
   const handleReturnTitle = useCallback(() => {
     setShopOpen(false);
     controllerRef.current?.setShopPreviewMode(false);
     controllerRef.current?.goTitle();
   }, []);
-  const handleSetAtmosphere = useCallback(
-    (preset: AtmospherePreset) => controllerRef.current?.setAtmosphere(preset),
-    []
-  );
-  const handleCycleAtmosphere = useCallback(() => controllerRef.current?.cycleAtmosphere(), []);
+
   const handleSetCameraMode = useCallback(
     (mode: CameraMode) => controllerRef.current?.setCameraMode(mode),
     []
   );
-  const handleToggleCameraMode = useCallback(() => controllerRef.current?.toggleCameraMode(), []);
+
+  const handleCycleCameraMode = useCallback(() => {
+    controllerRef.current?.cycleCameraMode();
+  }, []);
+
   const handleToggleMute = useCallback(() => controllerRef.current?.toggleMute(), []);
 
   return (
@@ -345,28 +532,48 @@ export default function App() {
             profile={profile}
             shopOpen={shopOpen}
             onStart={handleStart}
+            onDash={handleDash}
+            onAcceptRevive={handleAcceptRevive}
+            onDeclineRevive={handleDeclineRevive}
             onOpenShop={handleOpenShop}
+            onSelectMode={handleSelectMode}
+            onToggleHeadstart={handleToggleHeadstart}
             onTogglePause={handleTogglePause}
             onReturnTitle={handleReturnTitle}
             onSetAtmosphere={handleSetAtmosphere}
             onCycleAtmosphere={handleCycleAtmosphere}
             onSetCameraMode={handleSetCameraMode}
-            onToggleCameraMode={handleToggleCameraMode}
+            onCycleCameraMode={handleCycleCameraMode}
             onToggleMute={handleToggleMute}
           />
+
           <ShopDrawer
             open={shopOpen}
             initialTab={shopTab}
             profile={profile}
             feedbackToast={feedbackToast}
+            lastChestReward={lastChestReward}
             onClose={handleCloseShop}
             onBuyOrEquipSkin={handleBuyOrEquipSkin}
             onBuyOrEquipPipe={handleBuyOrEquipPipe}
             onBuyOrEquipTrail={handleBuyOrEquipTrail}
+            onBuyOrEquipAtmosphere={handleBuyOrEquipAtmosphere}
             onBuyUpgrade={handleBuyUpgrade}
+            onOpenMysteryChest={handleOpenMysteryChest}
             onClaimDaily={handleClaimDaily}
+            onClaimDailyMission={handleClaimDailyMission}
             onClaimMission={handleClaimMission}
           />
+
+          {/* Floating toast notification when ShopDrawer is closed (level-up, mode switch, etc.) */}
+          {!shopOpen && feedbackToast && (
+            <div
+              role="status"
+              className="fixed bottom-6 right-6 z-30 pointer-events-none px-4 py-2.5 rounded-xl glass-pill border border-amber-300/45 text-xs font-semibold text-amber-100 animate-modal-enter"
+            >
+              {feedbackToast}
+            </div>
+          )}
         </>
       )}
     </main>

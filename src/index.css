@@ -38,14 +38,213 @@
   paint-order: stroke fill;
   -webkit-text-stroke: 3px rgba(10, 15, 22, 0.72);
   text-shadow:
-    0 4px 16px rgba(8, 12, 18, 0.55),
-    0 1px 2px rgba(8, 12, 18, 0.85);
+    0 4px 18px rgba(8, 12, 18, 0.58),
+    0 1px 2px rgba(8, 12, 18, 0.88);
+}
+
+.hud-score-fever {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 3px rgba(68, 32, 4, 0.82);
+  text-shadow:
+    0 0 26px rgba(251, 191, 36, 0.72),
+    0 4px 18px rgba(120, 53, 15, 0.65);
 }
 
 .hud-title-shadow {
   text-shadow:
-    0 6px 28px rgba(7, 11, 18, 0.62),
-    0 2px 6px rgba(7, 11, 18, 0.78);
+    0 6px 28px rgba(7, 11, 18, 0.65),
+    0 2px 6px rgba(7, 11, 18, 0.82);
+}
+
+/* Liquid glass dark surfaces */
+.glass-panel {
+  background: linear-gradient(155deg, rgba(16, 24, 36, 0.88) 0%, rgba(10, 15, 24, 0.94) 100%);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 24px 64px rgba(0, 0, 0, 0.65);
+}
+
+.glass-pill {
+  background: linear-gradient(160deg, rgba(16, 25, 38, 0.78) 0%, rgba(10, 16, 25, 0.86) 100%);
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 8px 24px rgba(0, 0, 0, 0.36);
+}
+
+.glass-card {
+  background: linear-gradient(160deg, rgba(22, 33, 49, 0.86) 0%, rgba(14, 21, 32, 0.92) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Subtle custom scrollbar for shop drawer */
+.shop-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(251, 191, 36, 0.28) transparent;
+}
+.shop-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.shop-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.shop-scroll::-webkit-scrollbar-thumb {
+  background: rgba(251, 191, 36, 0.25);
+  border-radius: 9999px;
+}
+.shop-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(251, 191, 36, 0.45);
+}
+
+/* GPU-friendly keyframes */
+@keyframes float-up-fade {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.86);
+  }
+  16% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.04);
+  }
+  30% {
+    opacity: 1;
+    transform: translate3d(0, -6px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -44px, 0) scale(0.96);
+  }
+}
+
+.animate-float-up-fade {
+  animation: float-up-fade 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes fever-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow:
+      0 0 14px rgba(251, 191, 36, 0.45),
+      0 0 28px rgba(245, 158, 11, 0.25),
+      inset 0 1px 0 rgba(255, 251, 235, 0.45);
+  }
+  50% {
+    transform: scale(1.03);
+    box-shadow:
+      0 0 22px rgba(253, 224, 71, 0.72),
+      0 0 42px rgba(245, 158, 11, 0.45),
+      inset 0 1px 0 rgba(255, 251, 235, 0.7);
+  }
+}
+
+.animate-fever-pulse {
+  animation: fever-pulse 1.15s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes card-shimmer-sweep {
+  0% {
+    transform: translate3d(-135%, 0, 0) skewX(-20deg);
+  }
+  45%,
+  100% {
+    transform: translate3d(235%, 0, 0) skewX(-20deg);
+  }
+}
+
+.card-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.card-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 48%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(254, 240, 138, 0.16) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: card-shimmer-sweep 3.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+@keyframes modal-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-modal-enter {
+  animation: modal-enter 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes drawer-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-drawer-enter {
+  animation: drawer-enter 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes chest-reveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.9);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-chest-reveal {
+  animation: chest-reveal 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes revive-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+.animate-revive-pulse {
+  animation: revive-pulse 0.95s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -53,6 +252,11 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .card-shimmer::after {
+    display: none;
   }
 }
